@@ -103,10 +103,7 @@ function loadAppointments() {
             appointmentsData = [];
         }
     } else {
-        appointmentsData = [
-            { id: "1", date: "2026-02-07T10:00", customer: "Carlos", phone: "19362242209", motive: "Demo personalizada de TalosFlow. Demostración de automatización para agencia de seguros.", dur: "30 min", state: "Pendiente", origin: "Bot IA" },
-            { id: "2", date: "2026-02-05T13:00", customer: "Yukata Yokoyama Antonio Durán", phone: "18297268656", motive: "Demo para Yukata Yokoyama Antonio Durán sobre autom...", dur: "30 min", state: "Pendiente", origin: "Bot IA" }
-        ];
+        appointmentsData = [];
         fs.writeFileSync(APPOINTMENTS_FILE, JSON.stringify(appointmentsData, null, 2));
     }
 }
@@ -121,11 +118,7 @@ function loadKnowledge() {
             knowledgeData = [];
         }
     } else {
-        knowledgeData = [
-            { id: "1", category: "precios", title: "precios", description: "TalosFlow ofrece planes flexibles según el volumen de conversaciones y funcionalidades: Plan Starter: $99/mes -...", status: "Sincronizado", active: true },
-            { id: "2", category: "casos_uso", title: "Casos de Uso", description: "TalosFlow se adapta a diferentes industrias: E-commerce / Tiendas Online: - Responder consultas de productos 24/7 - Capturar...", status: "Sincronizado", active: true },
-            { id: "3", category: "general", title: "Información General de...", description: "TalosFlow es una plataforma SaaS de automatización con IA que conecta negocios con WhatsApp Business API y Meta Ads....", status: "Sincronizado", active: true }
-        ];
+        knowledgeData = [];
         fs.writeFileSync(KNOWLEDGE_FILE, JSON.stringify(knowledgeData, null, 2));
     }
 }
@@ -558,17 +551,17 @@ async function handleMessage(msg) {
                         const genAI = new GoogleGenerativeAI(apiKey);
                         const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
-                        const name = agentSettings['agentSettings_agent-name'] || 'Eryum';
-                        const role = agentSettings['agentSettings_agent-role'] || 'asistente';
+                        const name = agentSettings['agentSettings_agent-name'] || 'Abraham';
+                        const role = agentSettings['agentSettings_agent-role'] || 'asesor';
                         const personality = agentSettings['agentSettings_agent-personality'] || 'amable';
-                        const business = agentSettings['agentSettings_business-name'] || 'TalosFlow';
+                        const business = agentSettings['agentSettings_business-name'] || 'Renta Skyband MX';
                         const desc = agentSettings['agentSettings_business-desc'] || '';
                         const prods = agentSettings['agentSettings_business-products'] || '';
                         const lang = agentSettings['agentSettings_agent-language'] || 'Español';
                         const tone = agentSettings['agentSettings_agent-tone'] || 'amigable';
 
                         let historyStr = conversations[chatId].messages.slice(-5).map(m => `${m.fromMe ? 'Asistente' : 'Cliente'}: ${m.body}`).join('\n');
-                        let kbStr = knowledgeData.map(k => `${k.title}: ${k.description}`).join('\n');
+                        let kbStr = knowledgeData.filter(k => k.active !== false).map(k => `${k.title}: ${k.description}`).join('\n');
 
                         const prompt = `Eres ${name}, un ${role} de la empresa ${business}. 
 Tu personalidad es ${personality}, respondes en ${lang} con un tono ${tone}.
@@ -577,6 +570,11 @@ Información de la empresa: ${desc}
 Nuestros servicios: ${prods}
 Base de Conocimientos secreta (usa esto para ayudar al cliente):
 ${kbStr}
+
+Reglas importantes:
+- Usa SOLO la información de arriba. NUNCA inventes precios, disponibilidad, horarios, direcciones, promociones ni condiciones.
+- Si el cliente pregunta algo que no está en la información, dile amablemente que un asesor se lo confirma en breve por este mismo chat.
+- Si el cliente pide hablar con una persona o tiene una queja, dile que en un momento un asesor lo atiende por aquí.
 
 Historial reciente:
 ${historyStr}
@@ -600,21 +598,22 @@ Responde al cliente de manera corta, resolutiva y supremamente natural (como si 
                         const lowerBody = rawBody.toLowerCase();
                         let responseText = "";
 
-                        const name = agentSettings['agentSettings_agent-name'] || 'Eryum';
-                        const business = agentSettings['agentSettings_business-name'] || 'TalosFlow';
+                        const name = agentSettings['agentSettings_agent-name'] || 'Abraham';
+                        const business = agentSettings['agentSettings_business-name'] || 'Renta Skyband MX';
+                        const welcomeMsg = agentSettings['agentSettings_msg-welcome'] || `¡Hola! 👋 Soy ${name} de ${business}. ¿En qué te puedo ayudar hoy?`;
+                        const humanKeywords = (agentSettings['agentSettings_msg-human'] || '')
+                            .split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+                        const humanMsg = `Claro, en un momento un asesor de ${business} te atiende por aquí mismo. 🙌`;
+                        const infoMsg = `¡Con gusto! Un asesor de ${business} te comparte esa información en breve por este mismo chat. 🙌`;
 
-                        if (lowerBody.includes('hola') || lowerBody.includes('buenos dias') || lowerBody.includes('buenas tardes')) {
-                            responseText = `¡Hola! 👋 Soy ${name} de ${business}. Qué gusto saludarte. ¿En qué puedo ayudarte hoy para automatizar tu negocio?`;
-                        } else if (lowerBody.includes('precio') || lowerBody.includes('costo') || lowerBody.includes('cuanto')) {
-                            responseText = `Nuestros planes son súper flexibles. 🚀 Empezamos desde $99/mes con el Plan Starter, ideal para arrancar. ¿Cuántos leads o mensajes manejas al mes aprox, para darte una recomendación más exacta?`;
-                        } else if (lowerBody.includes('funciona') || lowerBody.includes('como es') || lowerBody.includes('informacion')) {
-                            responseText = `¡Claro! Básicamente conectamos a ${business} a tu WhatsApp y Meta Ads. Hacemos que la IA califique a tus clientes y responda dudas 24/7 sin que tú muevas un dedo. ¿Te gustaría agendar una demo rápida para verlo en vivo?`;
-                        } else if (lowerBody.includes('demo') || lowerBody.includes('agenda') || lowerBody.includes('reunion')) {
-                            responseText = `¡Excelente! 🗓️ Puedes agendar el día y la hora que mejor te acomode directamente en este link: https://calendly.com/${business.toLowerCase()}/demo . ¡Ahí nos vemos!`;
-                        } else if (lowerBody.includes('humano') || lowerBody.includes('persona') || lowerBody.includes('hablar con alguien')) {
-                            responseText = `Por supuesto. En este momento estoy transfiriendo este chat a uno de nuestros expertos. 👨‍💻 Te responderá en unos minutos por aquí mismo.`;
+                        if (humanKeywords.some(k => lowerBody.includes(k)) || lowerBody.includes('humano')) {
+                            responseText = humanMsg;
+                        } else if (lowerBody.includes('hola') || lowerBody.includes('buenos dias') || lowerBody.includes('buenos días') || lowerBody.includes('buenas')) {
+                            responseText = welcomeMsg;
+                        } else if (['precio', 'costo', 'cuanto', 'cuánto', 'renta', 'disponib', 'informacion', 'información', 'info'].some(k => lowerBody.includes(k))) {
+                            responseText = infoMsg;
                         } else {
-                            responseText = `Entiendo... la verdad es que cada negocio es un mundo. Basado en nuestra base de conocimientos, puedo ayudarte mejor si me cuentas: ¿cuál es el mayor cuello de botella que tienes ahora mismo en tu atención al cliente? 🤔`;
+                            responseText = agentSettings['agentSettings_msg-fallback'] || 'Disculpa, no entendí bien. ¿Me lo podrías explicar de otra forma? 🙏';
                         }
 
                         setTimeout(() => {
@@ -897,8 +896,8 @@ app.post('/api/knowledge/test-search', async (req, res) => {
 
     try {
         const kbStr = knowledgeData.filter(k => k.active).map(k => `## ${k.title}\n${k.description}`).join('\n\n');
-        const name = agentSettings['agentSettings_agent-name'] || 'Eryum';
-        const business = agentSettings['agentSettings_business-name'] || 'Tu empresa';
+        const name = agentSettings['agentSettings_agent-name'] || 'Abraham';
+        const business = agentSettings['agentSettings_business-name'] || 'Renta Skyband MX';
         const personality = agentSettings['agentSettings_agent-personality'] || 'amable y profesional';
         const tone = agentSettings['agentSettings_agent-tone'] || 'amigable';
 
@@ -913,6 +912,8 @@ No reveles que eres una IA. Responde como humano experto por WhatsApp (corto, na
 
 Base de Conocimiento disponible:
 ${kbStr}
+
+Usa SOLO esa información. NUNCA inventes precios, disponibilidad, horarios ni condiciones; si no lo sabes, di que un asesor lo confirma en breve.
 
 El lead te escribe: "${query}"
 Tu respuesta:`;
@@ -937,7 +938,7 @@ Tu respuesta:`;
                 const snippet = doc.description.substring(0, 200);
                 botResp = `Claro, te explico sobre ${doc.title}: ${snippet}... ¿Tienes alguna otra duda? 😊`;
             } else if (lq.includes('precio') || lq.includes('costo') || lq.includes('cuánto')) {
-                botResp = `Tenemos planes desde $99/mes. ¿Me cuentas cuántos clientes manejas aprox? Así te doy el plan ideal 🚀`;
+                botResp = `¡Con gusto! Un asesor de ${business} te comparte precios y disponibilidad en breve por este mismo chat. 🙌`;
             } else if (lq.includes('hola') || lq.includes('buenos')) {
                 botResp = `¡Hola! 👋 Soy ${name} de ${business}. ¿En qué puedo ayudarte hoy?`;
             } else {

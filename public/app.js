@@ -186,23 +186,34 @@ const AGENT_CONFIG_IDS = [
     'msg-fallback', 'msg-human'
 ];
 
-function loadAgentConfig() {
+function applyAgentConfig(getVal) {
     AGENT_CONFIG_IDS.forEach(id => {
         const el = document.getElementById(id);
-        const storedVal = localStorage.getItem('agentSettings_' + id);
-        if (el && storedVal !== null) {
-            el.value = storedVal;
+        const val = getVal('agentSettings_' + id);
+        if (el && val !== null && val !== undefined) {
+            el.value = val;
         }
     });
 
     // Checkbox special handling
     const autoRepliesToggle = document.getElementById('auto-replies-toggle');
     if (autoRepliesToggle !== null) {
-        const storedToggle = localStorage.getItem('agentSettings_auto-replies');
-        if (storedToggle !== null) {
-            autoRepliesToggle.checked = storedToggle === 'true';
+        const storedToggle = getVal('agentSettings_auto-replies');
+        if (storedToggle !== null && storedToggle !== undefined) {
+            autoRepliesToggle.checked = String(storedToggle) === 'true';
         }
     }
+}
+
+function loadAgentConfig() {
+    // The server is the source of truth (works from any device); localStorage is only a fallback.
+    applyAgentConfig(key => localStorage.getItem(key));
+    axios.get('/api/agent-settings').then(res => {
+        const settings = res.data || {};
+        if (Object.keys(settings).length > 0) {
+            applyAgentConfig(key => settings[key]);
+        }
+    }).catch(err => console.error('Error loading agent settings from server:', err));
 }
 
 function saveAgentConfig() {
